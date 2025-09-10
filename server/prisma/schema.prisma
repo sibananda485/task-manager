@@ -1,0 +1,35 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Status {
+  pending
+  in_progress
+  done
+}
+
+model User {
+  id         Int      @id @default(autoincrement())
+  name       String
+  email      String   @unique
+  password   String
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  Task       Task[]
+}
+
+model Task {
+  id          Int      @id @default(autoincrement())
+  user_id     Int
+  title       String
+  description String?
+  status      Status   @default(pending)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  User        User?    @relation(fields: [user_id], references: [id])
+}
