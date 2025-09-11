@@ -1,7 +1,13 @@
 import { GalleryVerticalEnd } from "lucide-react";
 import { RegisterForm } from "@/components/register-form";
+import { useStore } from "@/store/store";
+import { Navigate } from "react-router-dom";
 
 export default function RegisterPage() {
+  const user = useStore((state) => state.user);
+  if (user) {
+    return <Navigate to={"/task"} />;
+  }
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="flex flex-col gap-4 p-6 md:p-10">

@@ -1,5 +1,5 @@
 import { type Row } from "@tanstack/react-table";
-import { MoreHorizontal, Pencil } from "lucide-react";
+import { Loader, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,7 +24,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useState } from "react";
-
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -33,47 +39,90 @@ import {
   FormControl,
   FormField,
   FormItem,
+  FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-// import { Textarea } from "@/components/ui/textarea";
-
-import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import type { Task } from "@/types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
+import { BASE_URL } from "@/constant";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 
 interface DataTableRowActionsProps<TData> {
   row: Row<TData>;
 }
 
-const formSchema = z.object({
-  remarks: z.string().min(2, {
-    message: "Remarks must be at least 2 characters.",
-  }),
+const FormSchema = z.object({
+  id: z.number().optional(),
+  description: z.string().trim().optional(),
+  status: z.enum(["done", "in_progress", "pending"]).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(2, { message: "Title must be at least 2 characters." })
+    .optional(),
 });
+
+async function editTask(data: z.infer<typeof FormSchema>) {
+  await axios.patch(BASE_URL + "/tasks/" + data.id, data);
+}
+async function deleteTask(id: number) {
+  await axios.delete(BASE_URL + "/tasks/" + id);
+}
 
 export function DataTableRowActions<TData>({
   row,
 }: DataTableRowActionsProps<TData>) {
-  const { id } = useParams();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(false);
-  const singleJobApplication = row.original as Task;
+  const singleTask = row.original as Task;
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+  const form = useForm<z.infer<typeof FormSchema>>({
+    resolver: zodResolver(FormSchema),
     defaultValues: {
-      remarks: singleJobApplication.status,
+      status: singleTask.status,
+      description: singleTask.description,
+      title: singleTask.title,
     },
   });
 
-  async function onSubmit(data: z.infer<typeof formSchema>) {
-    console.log(data);
-    toast("Event has been created.");
+  const mutationEdit = useMutation({
+    mutationFn: editTask,
+    onSuccess: async () => {
+      setOpen(false);
+      toast.success("Task updated successfully!");
+      // If you're invalidating a single query
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+    onError: (error) => {
+      if (axios.isAxiosError(error) && error.status == 409) {
+        form.setError("title", error.response?.data);
+      } else {
+        toast.error("Something went wrong");
+      }
+    },
+  });
+
+  const mutationDelete = useMutation({
+    mutationFn: deleteTask,
+    onSuccess: async () => {
+      // If you're invalidating a single query
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      toast.error("Task deleted successfully!");
+    },
+  });
+
+  async function onSubmit(data: z.infer<typeof FormSchema>) {
+    mutationEdit.mutate({ id: singleTask.id, ...data });
   }
 
-  async function handleChangeStatus(status: string) {
-    console.log("New status", status);
-    toast("Event has been created.");
+  async function handleChangeStatus(
+    status: "done" | "in_progress" | "pending"
+  ) {
+    mutationEdit.mutate({ id: singleTask.id, status });
   }
 
   return (
@@ -94,28 +143,30 @@ export function DataTableRowActions<TData>({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-[160px]">
+            <DropdownMenuItem
+              onClick={() => mutationDelete.mutate(singleTask.id)}
+              className="flex justify-between items-center"
+            >
+              Delete Task
+              <Trash2 />
+            </DropdownMenuItem>
             <DialogTrigger asChild>
               <DropdownMenuItem className="flex justify-between items-center">
-                Edit Remark
+                Edit Task
                 <Pencil />
               </DropdownMenuItem>
             </DialogTrigger>
-
-            {/* <DropdownMenuSeparator /> */}
-            <Link to={`/profile/${singleJobApplication.user_id}`}>
-              <DropdownMenuItem className="flex justify-between items-center">
-                View Profile
-              </DropdownMenuItem>
-            </Link>
             <DropdownMenuSeparator />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>Status</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuRadioGroup
                   onValueChange={(value) => {
-                    handleChangeStatus(value);
+                    handleChangeStatus(
+                      value as "done" | "in_progress" | "pending"
+                    );
                   }}
-                  value={singleJobApplication.status}
+                  value={singleTask.status}
                 >
                   {statuses.map((status) => (
                     <DropdownMenuRadioItem
@@ -130,36 +181,84 @@ export function DataTableRowActions<TData>({
             </DropdownMenuSub>
           </DropdownMenuContent>
         </DropdownMenu>
-        <DialogContent className="w-full max-w-xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="w-full max-w-xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Remark</DialogTitle>
+            <DialogTitle>Edit Task</DialogTitle>
             <DialogDescription>
-              This is remarks will be visible to candidate. Click save when
-              you're done.
+              Change your task. Click update when you're done.
             </DialogDescription>
           </DialogHeader>
 
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
-              <FormField
-                control={form.control}
-                name="remarks"
-                render={({ field }) => (
-                  <FormItem>
-                    {/* <FormLabel>Remarks</FormLabel> */}
-                    <FormControl>
-                      {/* <Textarea
-                        placeholder="Enter your remark"
-                        className="resize-none"
-                        {...field}
-                      /> */}
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid gap-4">
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Title</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Title" {...field} />
+                      </FormControl>
+
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="Tell us a little bit about the task"
+                          className="resize-none"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="status"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Status</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Select a status" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="done">Done</SelectItem>
+                          <SelectItem value="in_progress">
+                            In Progress
+                          </SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
               <DialogFooter className="mt-4">
-                <Button type="submit">Submit</Button>
+                <Button disabled={mutationEdit.isPending} type="submit">
+                  {mutationEdit.isPending && (
+                    <Loader className="animate-spin" />
+                  )}{" "}
+                  Update
+                </Button>
               </DialogFooter>
             </form>
           </Form>

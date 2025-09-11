@@ -3,6 +3,7 @@ import LoginPage from "./pages/login";
 import RegisterPage from "./pages/register";
 import Tasks from "./pages/tasks/tasks";
 import NotFound from "./pages/NotFound";
+import Protected from "./Protected";
 export const router = createBrowserRouter(
   [
     // {
@@ -156,7 +157,11 @@ export const router = createBrowserRouter(
     },
     {
       path: "/task",
-      element: <Tasks />,
+      element: (
+        <Protected>
+          <Tasks />
+        </Protected>
+      ),
     },
     {
       path: "/*",

@@ -97,7 +97,7 @@ export function LoginForm({
               <FormItem className="grid gap-3">
                 <FormLabel>Password</FormLabel>
                 <FormControl>
-                  <Input {...field} />
+                  <Input type="password" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

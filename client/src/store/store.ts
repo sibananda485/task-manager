@@ -8,12 +8,12 @@ export interface User {
 
 type Store = {
   user: User | null;
-  setUser: (user: User) => void;
+  setUser: (user: User | null) => void;
 };
 
 export const useStore = create<Store>()((set) => ({
   user: null,
-  setUser: (user: User) => {
+  setUser: (user) => {
     set(() => ({ user }));
   },
 }));

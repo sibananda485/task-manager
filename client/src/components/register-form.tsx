@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Form,
   FormControl,
@@ -19,14 +19,18 @@ import { BASE_URL } from "@/constant";
 
 const FormSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8, "Password cann't be less than 8 character"),
-  name: z.string().min(1, "Name is required"),
+  password: z
+    .string()
+    .trim()
+    .min(6, "Password cann't be less than 6 character"),
+  name: z.string().trim().min(1, "Name is required"),
 });
 
 export function RegisterForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
+  const navigate = useNavigate();
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
@@ -40,15 +44,8 @@ export function RegisterForm({
     try {
       const { status } = await axios.post(`${BASE_URL}/users/register`, data);
       if (status === 201) {
-        toast("You submitted the following values", {
-          description: (
-            <pre className="mt-2 w-[320px] rounded-md bg-neutral-950 p-4">
-              <code className="text-white">
-                {JSON.stringify(data, null, 2)}
-              </code>
-            </pre>
-          ),
-        });
+        toast.success("You have successfully registered. Please login.");
+        navigate("/");
       }
     } catch (error) {
       if (
@@ -58,6 +55,10 @@ export function RegisterForm({
         form.setError("password", {
           type: "validate",
           message: "Iinvalid credentials",
+        });
+      } else if (axios.isAxiosError(error) && error.response?.status == 409) {
+        form.setError("email", {
+          message: "User already exists. Please login.",
         });
       } else {
         toast.error("Something went wrong");
@@ -111,7 +112,7 @@ export function RegisterForm({
               <FormItem className="grid gap-3">
                 <FormLabel>Password</FormLabel>
                 <FormControl>
-                  <Input {...field} />
+                  <Input type="password" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

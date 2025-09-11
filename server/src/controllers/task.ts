@@ -3,26 +3,38 @@ import { prisma } from "..";
 import { TaskSchema } from "../schemas/task";
 
 export const handleGetTask = async (req: Request, res: Response) => {
+  const pageIndex = +req.query.pageIndex!;
+  const pageSize = +req.query.pageSize!;
   const user = req.user;
-  const task = await prisma.task.findMany({
+  const entity = await prisma.task.findMany({
+    where: { user_id: user?.id },
+    take: pageSize,
+    skip: pageIndex * pageSize,
+  });
+  const rowCount = await prisma.task.count({
     where: { user_id: user?.id },
   });
-  res.json(task);
+  res.json({ entity, rowCount });
 };
 
 export const handleGetTaskById = async (req: Request, res: Response) => {
-  const task = await prisma.task.findMany({
-    where: {
-      user_id: +req.params.id,
-    },
-  });
-  if (!task) {
-    res.status(404).json({
-      message: "Task not found",
+  try {
+    const task = await prisma.task.findFirstOrThrow({
+      where: {
+        id: +req.params.id,
+        user_id: req.user?.id,
+      },
     });
-    return;
+    if (!task) {
+      res.status(404).json({
+        message: "Task not found",
+      });
+      return;
+    }
+    res.json(task);
+  } catch (error) {
+    res.json(error).status(404);
   }
-  res.json(task);
 };
 
 export const handleCreateTask = async (req: Request, res: Response) => {
@@ -32,8 +44,17 @@ export const handleCreateTask = async (req: Request, res: Response) => {
     res.status(400).json({ message: "Schema validation error", error });
     return;
   }
+  const taskWithSameTitle = await prisma.task.findFirst({
+    where: {
+      user_id: req.user?.id,
+      title: req.body.title,
+    },
+  });
+  if (taskWithSameTitle) {
+    res.status(409).json({ message: "Task with same title already exists" });
+    return;
+  }
   const user = req.user;
-  console.log(user)
   const task = await prisma.task.create({
     data: { ...req.body, user_id: user?.id },
   });
@@ -41,12 +62,6 @@ export const handleCreateTask = async (req: Request, res: Response) => {
 };
 
 export const handleUpdateTask = async (req: Request, res: Response) => {
-  try {
-    TaskSchema.parse(req.body);
-  } catch (error) {
-    res.status(400).json({ message: "Schema validation error", error });
-    return;
-  }
   const user = req.user;
   const task = await prisma.task.findFirst({
     where: {
@@ -59,6 +74,19 @@ export const handleUpdateTask = async (req: Request, res: Response) => {
       message: "Task not found",
     });
     return;
+  }
+  if (req.body.title) {
+    const taskWithSameTitle = await prisma.task.findFirst({
+      where: {
+        id: { not: +req.params.id },
+        user_id: req.user?.id,
+        title: req.body.title,
+      },
+    });
+    if (taskWithSameTitle) {
+      res.status(409).json({ message: "Task with same title already exists" });
+      return;
+    }
   }
   const updatedTask = await prisma.task.update({
     where: {

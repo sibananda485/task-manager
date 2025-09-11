@@ -1,4 +1,4 @@
-import { Check, X, CircleDashed } from "lucide-react";
+import { CircleDashed, Hourglass, CircleCheckBig } from "lucide-react";
 export const statuses = [
   {
     value: "pending",
@@ -8,11 +8,11 @@ export const statuses = [
   {
     value: "in_progress",
     label: "In Progress",
-    icon: Check,
+    icon: Hourglass,
   },
   {
     value: "done",
     label: "Done",
-    icon: X,
+    icon: CircleCheckBig,
   },
 ];

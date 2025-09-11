@@ -58,7 +58,6 @@ export const columns: ColumnDef<Task>[] = [
       <DataTableColumnHeader column={column} title="Status" />
     ),
     cell: ({ row }) => {
-      const value = row.getValue("status");
       const status = statuses.find(
         (status) => status.value === row.getValue("status")
       );
@@ -69,28 +68,8 @@ export const columns: ColumnDef<Task>[] = [
 
       return (
         <div className="flex w-[100px] items-center">
-          {status.icon && (
-            <status.icon
-              className={`mr-1 w-4 ${
-                value == "pending"
-                  ? "text-blue-500"
-                  : value == "rejected"
-                  ? "text-red-500"
-                  : "text-green-500"
-              }`}
-            />
-          )}
-          <span
-            className={`font-semibold ${
-              value == "pending"
-                ? "text-blue-500"
-                : value == "rejected"
-                ? "text-red-500"
-                : "text-green-500"
-            }`}
-          >
-            {status.label}
-          </span>
+          {status.icon && <status.icon className={`mr-1 w-4 `} />}
+          <span className={`font-semibold `}>{status.label}</span>
         </div>
       );
     },

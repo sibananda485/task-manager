@@ -1,5 +1,5 @@
 import { type Table } from "@tanstack/react-table";
-import { X } from "lucide-react";
+import { Loader, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import axios from "axios";
 import { BASE_URL } from "@/constant";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 interface DataTableToolbarProps<TData> {
   table: Table<TData>;
@@ -48,13 +50,23 @@ interface DataTableToolbarProps<TData> {
 const FormSchema = z.object({
   description: z.string(),
   status: z.enum(["done", "in_progress", "pending"]),
-  title: z.string().min(2, { message: "Title must be at least 2 characters." }),
+  title: z
+    .string()
+    .trim()
+    .min(2, { message: "Title must be at least 2 characters." }),
 });
+
+async function addTask(value: z.infer<typeof FormSchema>) {
+  await axios.post(BASE_URL + "/tasks", value);
+}
 
 export function DataTableToolbar<TData>({
   table,
 }: DataTableToolbarProps<TData>) {
+  const [open, setOpen] = useState(false);
   const isFiltered = table.getState().columnFilters.length > 0;
+  const queryClient = useQueryClient();
+
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
@@ -63,22 +75,26 @@ export function DataTableToolbar<TData>({
       title: "",
     },
   });
-  async function onSubmit(values: z.infer<typeof FormSchema>) {
-    console.log(values);
-    const { data, status } = await axios.post(BASE_URL + "/tasks", values);
-    if (status == 201) {
+
+  const mutation = useMutation({
+    mutationFn: addTask,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
       toast.success("Task added successfully!");
+      setOpen(false);
       form.reset();
-      toast("You submitted the following values", {
-        description: (
-          <pre className="mt-2 w-[320px] rounded-md bg-neutral-950 p-4">
-            <code className="text-white">{JSON.stringify(data, null, 2)}</code>
-          </pre>
-        ),
-      });
-    } else {
-      toast.error("Something went wrong!");
-    }
+    },
+    onError: (error) => {
+      if (axios.isAxiosError(error) && error.status == 409) {
+        form.setError("title", error.response?.data);
+      } else {
+        toast.error("Something went wrong");
+      }
+    },
+  });
+
+  async function onSubmit(values: z.infer<typeof FormSchema>) {
+    mutation.mutate(values);
   }
 
   return (
@@ -118,12 +134,15 @@ export function DataTableToolbar<TData>({
           </Button>
         )}
       </div>
+
       <DataTableViewOptions table={table} />
-      <Dialog>
+      <Dialog open={open} onOpenChange={setOpen}>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)}>
             <DialogTrigger asChild>
-              <Button variant="outline">Open Dialog</Button>
+              <Button className="ms-2" variant="outline" size={"sm"}>
+                <Plus /> Add Task
+              </Button>
             </DialogTrigger>
             <DialogContent className="">
               <DialogHeader>
@@ -140,7 +159,7 @@ export function DataTableToolbar<TData>({
                     <FormItem>
                       <FormLabel>Title</FormLabel>
                       <FormControl>
-                        <Input placeholder="title" {...field} />
+                        <Input placeholder="Title" {...field} />
                       </FormControl>
 
                       <FormMessage />
@@ -197,7 +216,12 @@ export function DataTableToolbar<TData>({
                 <DialogClose asChild>
                   <Button variant="outline">Cancel</Button>
                 </DialogClose>
-                <Button type="submit" onClick={form.handleSubmit(onSubmit)}>
+                <Button
+                  disabled={mutation.isPending}
+                  type="submit"
+                  onClick={form.handleSubmit(onSubmit)}
+                >
+                  {mutation.isPending && <Loader className="animate-spin" />}{" "}
                   Add
                 </Button>
               </DialogFooter>
