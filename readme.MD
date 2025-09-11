@@ -3,6 +3,7 @@
 ## Installation
 
 ```bash
+cd client
 npm install
 ```
 
@@ -40,6 +41,7 @@ Change the `BASE_URL` if needed for your environment.
 ## Installation
 
 ```bash
+cd server
 npm install
 ```
 
